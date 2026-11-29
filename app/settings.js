@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { Stack, useRouter } from 'expo-router';
+import { runtimeVersion } from 'expo-updates';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Switch,
@@ -11,6 +13,9 @@ import ActionLabel from '../components/ActionLabel';
 import { useCaptureSession } from '../contexts/UpiCaptureContext';
 import { parsePaymentAlert } from '../utils/smsParser';
 import { upiNative } from '../utils/upiNative';
+
+// The appVersion runtime policy uses the version baked into the installed app.
+const installedVersion = runtimeVersion ?? Constants.expoConfig?.version;
 
 function ActionRow({ icon, title, description, busy = false, disabled, onPress, last }) {
   return (
@@ -137,6 +142,9 @@ export default function SettingsScreen() {
         {!!(notice || capture.message) && (
           <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice || capture.message}</Text>
         )}
+        {!!installedVersion && (
+          <Text style={[styles.description, styles.version]}>Version {installedVersion}</Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -163,4 +171,5 @@ const styles = StyleSheet.create({
   secondaryText: { color: Colors.accent, fontWeight: '600' },
   disabled: { opacity: 0.45 },
   notice: { marginTop: 12, color: Colors.secondary, fontSize: 13, lineHeight: 19 },
+  version: { marginTop: 24, textAlign: 'center' },
 });
