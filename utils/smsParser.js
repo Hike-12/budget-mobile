@@ -3,6 +3,7 @@ export const REVIEW_CATEGORIES = ['Food', 'Transport', 'Shopping', 'Bills', 'Hea
 const rejected = /\b(?:otp|one.time password|verification code|declined|failed|unsuccessful|reversed|refunded|pending|requested|collect request|cashback offer|credit card bill|payment due|minimum due|win prizes)\b/i;
 const reference = /\b(?:upi\s*[-/]?\s*(?:ref(?:erence)?|rrn|transaction id|txn id)|rrn|ref(?:erence)?(?:\s*(?:no|number|id))?)\.?\s*[:#.-]?\s*(\d{12})\b/i;
 const amountPattern = /(?:₹|\b(?:INR|Rs\.?))\s*([\d,]+(?:\.\d{1,2})?)/gi;
+const unmarkedUpiAmount = /\b(debited|credited)\s+by\s+((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})\b(?![.,]\d)/i;
 const movement = /\b(debited|paid|sent|credited|received|transferred)\b/gi;
 const upiMarker = /\b(?:UPI|VPA|RRN|GPay|Google Pay)\b/i;
 const bankAccount = /\b(?:a\/c|acct|account)\b/i;
@@ -40,18 +41,21 @@ export function parsePaymentAlert(raw, receivedAt = Date.now(), categories = {})
   if (typeof raw !== 'string') return null;
   const text = raw.replace(/\s+/g, ' ').trim();
   const isUpi = upiMarker.test(text);
+  const hasBankAccount = bankAccount.test(text);
   if (rejected.test(text) || incompleteBankMovement.test(text)) return null;
-  if (!isUpi && !bankAccount.test(text)) return null;
+  if (!isUpi && !hasBankAccount) return null;
 
-  const [amountMatch] = text.matchAll(amountPattern);
+  const unmarkedAmount = isUpi && hasBankAccount ? text.match(unmarkedUpiAmount) : null;
+  const [currencyAmount] = text.matchAll(amountPattern);
+  const amountMatch = unmarkedAmount || currencyAmount;
   if (!amountMatch) return null;
   const before = text.slice(0, amountMatch.index);
   if (balanceBeforeAmount.test(before)) return null;
-  const amount = Number(amountMatch[1].replaceAll(',', ''));
+  const amount = Number((unmarkedAmount ? unmarkedAmount[2] : currencyAmount[1]).replaceAll(',', ''));
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const afterAmount = text.slice(amountMatch.index + amountMatch[0].length);
   const bankVerb = before.match(directionBeforeAmount)?.[1] || afterAmount.match(directionAfterAmount)?.[1];
-  const direction = (isUpi ? [...text.matchAll(movement)][0]?.[1] : null) || bankVerb;
+  const direction = unmarkedAmount?.[1] || (isUpi ? [...text.matchAll(movement)][0]?.[1] : null) || bankVerb;
   if (!direction) return null;
   const type = /^(credited|received|cr)$/i.test(direction) ? 'income' : 'expense';
   const fallbackTitle = isUpi ? 'UPI transaction' : type === 'expense' ? 'Bank debit'
@@ -60,7 +64,7 @@ export function parsePaymentAlert(raw, receivedAt = Date.now(), categories = {})
   const tail = afterAmount.replace(/^\s*(?:debited|credited)\s+(?:to|from)\s+(?:your\s+)?(?:bank\s+)?(?:a\/c|acct|account)\s*[\w*.-]*/i, '');
   const details = isUpi ? tail : tail.split(/\b(?:avl|avail(?:able)?\.?\s+bal(?:ance)?|bal(?:ance)?|not\s+u)\b/i)[0];
   const merchant = (details.match(party)?.[1] || details.match(/\b(?:VPA|Info)\s*[:/-]?\s*(.+)/i)?.[1] || before.match(party)?.[1] || '')
-    .split(/\s+(?:on|via|using|with|UPI|Ref(?:erence)?|RRN|Txn|Avl|Balance|VPA)\b|[;,]|\.(?=\s|$)/i)[0]
+    .split(/\s+(?:on|via|using|with|UPI|Ref(?:erence)?(?:\s*(?:no|number|id))?|RRN|Txn|Avl|Balance|VPA)\b|[;,]|\.(?=\s|$)/i)[0]
     .trim()
     .slice(0, 80) || fallbackTitle;
   const upiRefId = isUpi ? text.match(reference)?.[1] || null : null;

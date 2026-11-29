@@ -23,6 +23,15 @@ for (const [index, [bank, message, amount, type, title]] of fixtures.entries()) 
     assert.ok(!item.rawSmsSnippet.includes(item.upiRefId));
   });
 }
+test('SBI UPI debit without a currency marker and with a joined reference label', () => {
+  const message = 'Dear UPI user A/C X4321 debited by 190.00 on date 29Nov26 trf to EXAMPLESTORE Refno 628412345610 If not u? call your bank-SBI';
+  const item = parsePaymentAlert(message, time);
+  assert.deepEqual([item?.amount, item?.type, item?.title], [190, 'expense', 'EXAMPLESTORE']);
+  assert.equal(item.createdAt, '2026-11-29T06:30:00.000Z');
+  assert.equal(captureKey(item, { body: message, timestamp: time }), '628412345610');
+  assert.equal(parsePaymentAlert(`${message} Bal INR 900.00`, time)?.amount, 190);
+});
+
 for (const message of [
   'OTP 123456 for UPI payment of INR 200 to Zomato',
   'GPay payment failed. INR 700 was not debited',
@@ -34,6 +43,8 @@ for (const message of [
   'A/c XX1234 not debited INR 250. Bal INR 11000.',
   'A/c XX1234 Bal Rs 250.00 after the last debit.',
   'Account XX1234: Pay your EMI of INR 500 on 27-Nov-26.',
+  'Dear UPI user A/c X4321 was not debited by 190.00 on 29Nov26.',
+  'Dear UPI user A/c X4321 debited by 628412345610 on 29Nov26.',
 ]) test(message, () => assert.equal(parsePaymentAlert(message, time), null));
 
 for (const [name, message, type, amount, title] of [
