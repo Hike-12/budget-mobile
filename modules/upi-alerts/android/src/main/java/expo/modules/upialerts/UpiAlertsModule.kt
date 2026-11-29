@@ -20,20 +20,7 @@ import java.util.UUID
 private const val DAY_MS = 86_400_000L
 
 private object CaptureBuffer {
-  private val upi = Regex("""\b(upi|vpa|rrn|gpay|google pay)\b""", RegexOption.IGNORE_CASE)
-  private val transfer = Regex("""\b(debited|credited|paid|received|sent|transferred)\b""", RegexOption.IGNORE_CASE)
-  private val bankAccount = Regex("""\b(a/c|acct|account)\b""", RegexOption.IGNORE_CASE)
-  private val bankDirection = Regex("""\b(debited|credited|dr|cr)\b""", RegexOption.IGNORE_CASE)
-  private val currencyAmount = Regex("""(?:₹|\b(?:inr|rs\.?))\s*\d""", RegexOption.IGNORE_CASE)
-  private val ignored = Regex("""\b(otp|declined|failed|pending|requested|refunded|reversed|verification code|payment due|credit card bill)\b""", RegexOption.IGNORE_CASE)
-
   private fun prefs(context: Context) = context.getSharedPreferences("upi_alerts", Context.MODE_PRIVATE)
-
-  fun candidate(body: String): Boolean {
-    if (ignored.containsMatchIn(body)) return false
-    return (upi.containsMatchIn(body) && transfer.containsMatchIn(body)) ||
-      (bankAccount.containsMatchIn(body) && bankDirection.containsMatchIn(body) && currencyAmount.containsMatchIn(body))
-  }
 
   @Synchronized
   fun setOwner(context: Context, user: String?) {
@@ -51,7 +38,7 @@ private object CaptureBuffer {
   @Synchronized
   fun add(context: Context, body: String, timestamp: Long) {
     val stored = prefs(context)
-    if (stored.getString("owner", null) == null || !candidate(body)) return
+    if (stored.getString("owner", null) == null || !PaymentSmsCandidate.matches(body)) return
     val item = JSONObject().put("id", UUID.randomUUID().toString())
       .put("body", body.take(1200)).put("timestamp", timestamp).put("savedAt", System.currentTimeMillis())
     stored.edit().putString("queue", JSONArray((entries(context) + item).takeLast(200)).toString()).apply()
@@ -122,7 +109,7 @@ class UpiAlertsModule : Module() {
       )?.use { cursor ->
         while (alerts.size < 200 && cursor.moveToNext()) {
           val body = cursor.getString(0).orEmpty()
-          if (CaptureBuffer.candidate(body)) {
+          if (PaymentSmsCandidate.matches(body)) {
             alerts.add(mapOf("body" to body.take(1200), "timestamp" to cursor.getLong(1)))
           }
         }
