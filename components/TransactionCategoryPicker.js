@@ -4,13 +4,13 @@ import { MAIN_TRANSACTION_CATEGORIES } from '../constants/transactionCategories'
 
 const labelFor = (category) => category.charAt(0).toUpperCase() + category.slice(1);
 
-export default function TransactionCategoryPicker({ value, onChange, style }) {
+export default function TransactionCategoryPicker({ value, onChange, style, categories = MAIN_TRANSACTION_CATEGORIES }) {
   return (
     <View style={[styles.group, style]}>
-      {!!value && !MAIN_TRANSACTION_CATEGORIES.includes(value) && (
+      {!!value && !categories.includes(value) && (
         <Text style={styles.current}>Current category: {labelFor(value)}</Text>
       )}
-      {MAIN_TRANSACTION_CATEGORIES.map((category) => {
+      {categories.map((category) => {
         const selected = value === category;
         return (
           <TouchableOpacity

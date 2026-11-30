@@ -2,6 +2,9 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ActionLabel from '../components/ActionLabel';
+import TransactionCategoryPicker from '../components/TransactionCategoryPicker';
+import { transactionFormStyles as formStyles } from '../components/TransactionFormFields';
 import Colors from '../constants/colors';
 import { useCaptureSession } from '../contexts/UpiCaptureContext';
 import { REVIEW_CATEGORIES } from '../utils/smsParser';
@@ -45,32 +48,28 @@ function PendingRow({ item, onReview, busy }) {
     const [title, setTitle] = useState(item.title);
     const [category, setCategory] = useState(REVIEW_CATEGORIES.includes(item.category) ? item.category : 'Other');
     const income = item.type === 'income';
+    const disabled = busy || !title.trim();
     return (
         <View style={styles.card}>
             <View style={styles.header}>
                 <Text style={styles.heading}>₹{Number(item.amount).toLocaleString('en-IN')}</Text>
-                <Text style={[styles.badge, { color: income ? Colors.green : Colors.warning }]}>{income ? 'Credit' : 'Debit'}</Text>
+                <Text style={[styles.badge, income ? styles.credit : styles.debit]}>{income ? 'Credit' : 'Debit'}</Text>
             </View>
-            <Text style={styles.label}>Merchant name</Text>
+            <Text style={formStyles.label}>Merchant name</Text>
             <TextInput accessibilityLabel="Merchant name" value={title} onChangeText={setTitle} maxLength={80}
-                returnKeyType="done" style={styles.input} />
-            <View style={styles.chips}>
-                {REVIEW_CATEGORIES.map(option => (
-                    <TouchableOpacity key={option} accessibilityRole="button" accessibilityState={{ selected: option === category }}
-                        onPress={() => setCategory(option)} style={[styles.chip, option === category && styles.selected]}>
-                        <Text style={styles.action}>{option}</Text>
-                    </TouchableOpacity>
-                ))}
-            </View>
-            <View style={styles.actions}>
-                <TouchableOpacity accessibilityRole="button" disabled={busy || !title.trim()} style={styles.button}
-                    onPress={() => onReview(item, { title: title.trim(), category })}>
-                    <Text style={styles.action}>✓ Verify &amp; Add</Text>
-                </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" disabled={busy} style={styles.button} onPress={() => onReview(item, null)}>
-                    <Text style={styles.error}>✕ Ignore</Text>
-                </TouchableOpacity>
-            </View>
+                returnKeyType="done" style={formStyles.input} />
+            <Text style={formStyles.label}>Category</Text>
+            <TransactionCategoryPicker categories={REVIEW_CATEGORIES} value={category} onChange={setCategory}
+                style={formStyles.category} />
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+                style={[formStyles.submit, disabled && formStyles.submitDisabled]}
+                onPress={() => onReview(item, { title: title.trim(), category })} activeOpacity={0.8}>
+                <ActionLabel style={formStyles.submitText}>Verify &amp; Add</ActionLabel>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: busy }}
+                disabled={busy} style={[formStyles.cancel, busy && formStyles.submitDisabled]} onPress={() => onReview(item, null)}>
+                <ActionLabel style={formStyles.cancelText}>Ignore</ActionLabel>
+            </TouchableOpacity>
         </View>
     );
 }
@@ -81,16 +80,10 @@ const styles = StyleSheet.create({
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
     heading: { color: Colors.accent, fontSize: 18, fontWeight: '700', flexShrink: 1 },
     hint: { color: Colors.secondary, marginBottom: 12, lineHeight: 20 },
-    card: { padding: 14, marginBottom: 12, backgroundColor: Colors.cardElevated, borderRadius: 14, borderWidth: 1, borderColor: Colors.border },
-    label: { color: Colors.secondary, fontSize: 13, marginBottom: 6 },
-    input: { color: Colors.accent, borderColor: Colors.borderLight, borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 12 },
-    action: { color: Colors.secondary, paddingVertical: 6, fontWeight: '700' },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
-    button: { minHeight: 44, justifyContent: 'center' },
+    card: { padding: 14, marginBottom: 12, backgroundColor: Colors.card, borderRadius: 16, borderWidth: 1, borderColor: Colors.borderLight },
     badge: { backgroundColor: Colors.dark, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+    credit: { color: Colors.green },
+    debit: { color: Colors.red },
     error: { color: Colors.red, paddingVertical: 6 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-    chip: { borderWidth: 1, borderColor: Colors.borderLight, borderRadius: 12, paddingHorizontal: 8 },
-    selected: { borderColor: Colors.primary, backgroundColor: Colors.dark },
 });
 
