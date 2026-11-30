@@ -18,12 +18,11 @@ import FilterBar from '../components/FilterBar';
 import { Toast } from '../components/Toast';
 import TotalBalance from '../components/TotalBalance';
 import { PendingUpiBanner } from '../components/PendingUpiBanner';
-import PendingVerifySheet from '../components/PendingVerifySheet';
 import { useCaptureSession } from '../contexts/UpiCaptureContext';
 import { PAGE_SIZE } from '../constants/api';
 import Colors from '../constants/colors';
 import { usePrivacy } from '../contexts/PrivacyContext';
-import { addToUnsyncedQueue, reviewPendingBudget, syncWithServer } from '../utils/sync';
+import { addToUnsyncedQueue, syncWithServer } from '../utils/sync';
 
 export default function DashboardScreen() {
   const [budgets, setBudgets] = useState([]);
@@ -39,7 +38,6 @@ export default function DashboardScreen() {
   const [filterYear, setFilterYear] = useState('All');
   const [filterRange, setFilterRange] = useState('all');
   const [page, setPage] = useState(1);
-  const [reviewOpen, setReviewOpen] = useState(false);
 
   const refreshCapture = capture.refresh;
   const pendingCount = username ? capture.items.length : 0;
@@ -209,7 +207,7 @@ export default function DashboardScreen() {
       )}
 
       <TotalBalance budgets={filteredBudgets} />
-      <PendingUpiBanner count={pendingCount} onPress={() => setReviewOpen(true)} />
+      <PendingUpiBanner count={pendingCount} onPress={() => router.push('/review-payments')} />
 
       <FilterBar
         filterType={filterType}
@@ -350,14 +348,6 @@ export default function DashboardScreen() {
         initialNumToRender={PAGE_SIZE}
         updateCellsBatchingPeriod={50}
       />
-      {username && reviewOpen && (
-        <PendingVerifySheet visible items={capture.items} onClose={() => setReviewOpen(false)}
-          onReview={async (item, edit) => {
-            await reviewPendingBudget(username, item, edit);
-            capture.setItems(items => items.filter(row => row._id !== item._id));
-            if (edit) await doSync();
-          }} />
-      )}
     </>
   );
 }
