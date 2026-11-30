@@ -6,8 +6,8 @@ import ActionLabel from '../components/ActionLabel';
 import TransactionCategoryPicker from '../components/TransactionCategoryPicker';
 import { transactionFormStyles as formStyles } from '../components/TransactionFormFields';
 import Colors from '../constants/colors';
+import { normalizeTransactionCategory } from '../constants/transactionCategories';
 import { useCaptureSession } from '../contexts/UpiCaptureContext';
-import { REVIEW_CATEGORIES } from '../utils/smsParser';
 import { reviewPendingBudget } from '../utils/sync';
 
 export default function ReviewPaymentsScreen() {
@@ -37,30 +37,31 @@ export default function ReviewPaymentsScreen() {
                 <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
                     {!!user && !capture.items.length && <Text style={styles.hint}>You are all caught up.</Text>}
-                    {capture.items.map(item => <PendingRow key={item._id} item={item} onReview={review} busy={!!busy} />)}
+                    {capture.items.map((item, index) => (
+                        <PendingRow key={item._id} item={item} onReview={review} busy={!!busy} separated={index > 0} />
+                    ))}
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }
 
-function PendingRow({ item, onReview, busy }) {
+function PendingRow({ item, onReview, busy, separated }) {
     const [title, setTitle] = useState(item.title);
-    const [category, setCategory] = useState(REVIEW_CATEGORIES.includes(item.category) ? item.category : 'Other');
+    const [category, setCategory] = useState(() => normalizeTransactionCategory(item.category));
     const income = item.type === 'income';
     const disabled = busy || !title.trim();
     return (
-        <View style={styles.card}>
+        <View style={separated && styles.nextPayment}>
             <View style={styles.header}>
                 <Text style={styles.heading}>₹{Number(item.amount).toLocaleString('en-IN')}</Text>
-                <Text style={[styles.badge, income ? styles.credit : styles.debit]}>{income ? 'Credit' : 'Debit'}</Text>
+                <Text style={income ? styles.credit : styles.debit}>{income ? 'Credit' : 'Debit'}</Text>
             </View>
             <Text style={formStyles.label}>Merchant name</Text>
             <TextInput accessibilityLabel="Merchant name" value={title} onChangeText={setTitle} maxLength={80}
                 returnKeyType="done" style={formStyles.input} />
             <Text style={formStyles.label}>Category</Text>
-            <TransactionCategoryPicker categories={REVIEW_CATEGORIES} value={category} onChange={setCategory}
-                style={formStyles.category} />
+            <TransactionCategoryPicker value={category} onChange={setCategory} style={formStyles.category} />
             <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
                 style={[formStyles.submit, disabled && formStyles.submitDisabled]}
                 onPress={() => onReview(item, { title: title.trim(), category })} activeOpacity={0.8}>
@@ -76,12 +77,11 @@ function PendingRow({ item, onReview, busy }) {
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: Colors.dark },
-    content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24 },
+    content: { padding: 20, paddingBottom: 30 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
     heading: { color: Colors.accent, fontSize: 18, fontWeight: '700', flexShrink: 1 },
     hint: { color: Colors.secondary, marginBottom: 12, lineHeight: 20 },
-    card: { padding: 14, marginBottom: 12, backgroundColor: Colors.card, borderRadius: 16, borderWidth: 1, borderColor: Colors.borderLight },
-    badge: { backgroundColor: Colors.dark, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+    nextPayment: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.borderLight, marginTop: 12, paddingTop: 24 },
     credit: { color: Colors.green },
     debit: { color: Colors.red },
     error: { color: Colors.red, paddingVertical: 6 },

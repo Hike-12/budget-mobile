@@ -128,9 +128,15 @@ for (const [name, message, type, amount, title] of [
 }
 
 test('remembered category and receipt timestamp', () => {
-  const item = parsePaymentAlert('Google Pay: You paid ₹300 to Zomato.', time, { zomato: 'Bills' });
-  assert.equal(item.category, 'Bills');
+  const item = parsePaymentAlert('Google Pay: You paid ₹300 to Zomato.', time, { zomato: 'Personal' });
+  assert.equal(item.category, 'personal');
   assert.equal(item.createdAt, new Date(time).toISOString());
+});
+
+test('SMS categories fall back to Miscellaneous for legacy and uncategorized payments', () => {
+  const message = 'Google Pay: You paid ₹300 to Zomato.';
+  assert.equal(parsePaymentAlert(message, time, { zomato: 'Food' }).category, 'miscellaneous');
+  assert.equal(parsePaymentAlert(message, time).category, 'miscellaneous');
 });
 
 test('an inbox rescan keeps the same identity without collapsing separate receipts', () => {

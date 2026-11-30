@@ -1,4 +1,4 @@
-export const REVIEW_CATEGORIES = ['Food', 'Transport', 'Shopping', 'Bills', 'Health', 'Other'];
+import { normalizeTransactionCategory } from '../constants/transactionCategories.js';
 
 const rejected = /\b(?:otp|one.time password|verification code|declined|failed|unsuccessful|reversed|reversal|refunded|pending|requested|collect request|cashback offer|credit card bill|payment due|minimum due|win prizes|returned unpaid|funds blocked)\b/i;
 const nonTransactionNotice = /\b(?:mandate (?:has been )?(?:created|registered)|statement (?:has been )?generated|(?:total|minimum) amount due|payment (?:of .+? )?(?:has been )?credited to (?:your )?.*?\bcard|(?:spent|spends) .+? (?:this month|this cycle|year.to.date)|(?:upcoming|pre.debit) (?:payment|debit|transfer|notice))\b/i;
@@ -35,15 +35,6 @@ const merchantEnd = /\s+(?:on|via|using|with|in [\w -]+ at (?=\d)|from (?:your )
 
 export function merchantKey(merchant) {
   return merchant.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function guessCategory(merchant) {
-  if (/zomato|swiggy|restaurant|cafe|food/i.test(merchant)) return 'Food';
-  if (/uber|ola\b|rapido|metro|irctc|fuel/i.test(merchant)) return 'Transport';
-  if (/amazon|flipkart|myntra|mart/i.test(merchant)) return 'Shopping';
-  if (/electric|airtel|jio\b|broadband|water bill/i.test(merchant)) return 'Bills';
-  if (/pharma|hospital|clinic|medical/i.test(merchant)) return 'Health';
-  return 'Other';
 }
 
 function messageDate(text, fallback) {
@@ -119,7 +110,7 @@ export function parsePaymentAlert(raw, receivedAt = Date.now(), categories = {})
     title: merchant,
     amount,
     type,
-    category: REVIEW_CATEGORIES.includes(remembered) ? remembered : guessCategory(merchant),
+    category: normalizeTransactionCategory(remembered),
     upiRefId,
     createdAt: timestamp.toISOString(),
     ...(isUpi && {
